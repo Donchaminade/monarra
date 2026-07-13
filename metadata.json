@@ -1,0 +1,6 @@
+{
+  "name": "MonArra",
+  "description": "Une PWA optimisée et fluide pour l'achat de produits par tranches avec assurance incluse, supportant une utilisation hors ligne, la synchronisation en arrière-plan et les notifications push.",
+  "requestFramePermissions": ["notifications", "camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
