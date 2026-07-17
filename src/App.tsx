@@ -5,10 +5,11 @@ import {
   AlertTriangle, FileText, Download, Globe, Smartphone, 
   HelpCircle, Eye, Sparkles, ChevronRight, Info, Shield, 
   QrCode, Clock, Coins, Mail, MapPin, CheckCircle, RefreshCw, LogOut, Home, Key,
-  Search, Filter, Calendar, MessageSquare
+  Search, Filter, Calendar, MessageSquare, ArrowLeft, X
 } from 'lucide-react';
 import { Product, Subscription, OfflineAction, PushNotification, UserProfile, PaymentFrequency } from './types';
 import { PRODUCTS, DEFAULT_USER, CONTRACT_LEGAL_TEMPLATE } from './data';
+import { generateContractPDF, generateInvoicePDF } from './utils/pdfGenerator';
 import Onboarding from './components/Onboarding';
 import InstallPrompt from './components/InstallPrompt';
 import OfflineIndicator from './components/OfflineIndicator';
@@ -158,7 +159,21 @@ export default function App() {
 
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(() => {
     const saved = localStorage.getItem('monarra_subscriptions');
-    if (saved) return JSON.parse(saved);
+    const getFutureDateString = (daysAhead: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + daysAhead);
+      return d.toISOString().split('T')[0];
+    };
+
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return parsed.map((s: Subscription) => {
+        if (s.id === 'sub-demo-1' && s.status === 'active' && s.installmentsPaidCount < s.totalInstallmentsCount) {
+          return { ...s, nextDueDate: getFutureDateString(3) };
+        }
+        return s;
+      });
+    }
     
     // Default seed data: one active contract for demo
     const seed: Subscription[] = [
@@ -175,7 +190,7 @@ export default function App() {
         contractSigned: true,
         signatureData: 'text:Koffi Jean WAKAD',
         dateCreated: '2026-03-10',
-        nextDueDate: '2026-08-10',
+        nextDueDate: getFutureDateString(3),
         status: 'active',
         paymentsHistory: [
           { id: 'pay-1', amount: 37500, date: '2026-03-10', method: 'Tmoney', status: 'success' },
@@ -259,6 +274,50 @@ export default function App() {
   const [paymentSuccessModal, setPaymentSuccessModal] = useState<boolean>(false);
   const [invoiceToShow, setInvoiceToShow] = useState<Subscription | null>(null);
   const [contractDetailsToShow, setContractDetailsToShow] = useState<Subscription | null>(null);
+
+  // In-app toast notification for auto-suggesting pay-installment 3 days before nextDueDate
+  const [activeToast, setActiveToast] = useState<{
+    id: string;
+    subscription: Subscription;
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const incomingSub = subscriptions.find((sub) => {
+        if (sub.status !== 'active') return false;
+        if (sub.installmentsPaidCount >= sub.totalInstallmentsCount) return false;
+
+        const dueDate = new Date(sub.nextDueDate);
+        dueDate.setHours(0, 0, 0, 0);
+
+        const diffTime = dueDate.getTime() - today.getTime();
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+        return diffDays === 3;
+      });
+
+      if (incomingSub) {
+        const dismissedKey = `monarra_dismissed_toast_${incomingSub.id}_${incomingSub.nextDueDate}`;
+        const isDismissed = localStorage.getItem(dismissedKey) === 'true';
+
+        if (!isDismissed) {
+          setActiveToast({
+            id: `${incomingSub.id}-${incomingSub.nextDueDate}`,
+            subscription: incomingSub,
+            message: `Votre tranche de ${incomingSub.installmentAmount.toLocaleString()} FCFA pour "${incomingSub.productName}" arrive à échéance dans 3 jours (${new Date(incomingSub.nextDueDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}).`
+          });
+        }
+      } else {
+        setActiveToast(null);
+      }
+    } else {
+      setActiveToast(null);
+    }
+  }, [isLoggedIn, subscriptions]);
 
   // Persist states to local storage on change
   useEffect(() => {
@@ -1076,7 +1135,241 @@ export default function App() {
         />
       ) : (
         <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 md:py-10 z-10 pb-32">
-          {selectedProduct ? (
+          {contractDetailsToShow ? (
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              className="space-y-6 max-w-3xl mx-auto text-left"
+            >
+              {/* BACK BUTTON */}
+              <button
+                onClick={() => setContractDetailsToShow(null)}
+                className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-blue-500/20 transition-all text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-blue-400" />
+                Retour au Tableau de bord
+              </button>
+
+              <div className="w-full bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl p-6 md:p-8 relative space-y-6 font-sans">
+                {/* Title & Status */}
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800 pb-5">
+                  <div>
+                    <span className="text-[10px] font-mono font-bold text-blue-400 uppercase tracking-widest bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-md">
+                      MonArra Finance & YELKOD
+                    </span>
+                    <h3 className="text-xl font-bold font-display text-white mt-1.5">
+                      Contrat de Vente Réserve de Propriété
+                    </h3>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5">Réf : #CT-MONARRA-{contractDetailsToShow.id}</p>
+                  </div>
+                  <div>
+                    {contractDetailsToShow.status === 'completed' ? (
+                      <span className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5" />
+                        Soldé & Transféré
+                      </span>
+                    ) : (
+                      <span className="bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 animate-pulse">
+                        <Shield className="w-3.5 h-3.5" />
+                        En cours de Versement
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Grid 2 Columns: Parties & Equipment */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  
+                  {/* Section 1: Parties */}
+                  <div className="space-y-3 bg-slate-950/30 border border-slate-800/60 rounded-2xl p-4">
+                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-blue-400" />
+                      Parties Contractantes
+                    </h4>
+                    <div className="space-y-2 text-xs">
+                      <div>
+                        <p className="text-slate-500 text-[10px] uppercase font-mono">Le Vendeur & Financeur :</p>
+                        <p className="text-white font-bold">MonArra S.A. & Etablissements YELKOD</p>
+                        <p className="text-slate-400">Lomé / Cotonou / Diaspora</p>
+                      </div>
+                      <div className="border-t border-slate-800/80 pt-2">
+                        <p className="text-slate-500 text-[10px] uppercase font-mono">L'Acheteur :</p>
+                        <p className="text-white font-bold">{userProfile.firstname} {userProfile.name}</p>
+                        <p className="text-slate-400">{userProfile.phone} - {userProfile.email}</p>
+                      </div>
+                      {contractDetailsToShow.recipientName && (
+                        <div className="border-t border-slate-800/80 pt-2 bg-blue-500/5 -mx-2 px-2 py-1 rounded-xl">
+                          <p className="text-blue-400 text-[10px] font-bold uppercase font-mono">Bénéficiaire désigné (Togo) :</p>
+                          <p className="text-white font-bold">{contractDetailsToShow.recipientName}</p>
+                          <p className="text-slate-400">Tél : {contractDetailsToShow.recipientPhone} - Ville : {contractDetailsToShow.recipientCity}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Section 2: Equipment Specs */}
+                  <div className="space-y-3 bg-slate-950/30 border border-slate-800/60 rounded-2xl p-4 flex flex-col justify-between">
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+                        <ShoppingBag className="w-3.5 h-3.5 text-blue-400" />
+                        Équipement Financé
+                      </h4>
+                      <div className="flex gap-3 text-xs">
+                        <img 
+                          src={contractDetailsToShow.productImage} 
+                          alt={contractDetailsToShow.productName} 
+                          className="w-12 h-12 rounded-xl border border-slate-800 bg-slate-900 object-cover"
+                        />
+                        <div>
+                          <p className="text-white font-bold">{contractDetailsToShow.productName}</p>
+                          <p className="text-slate-400">Prix catalogue : {contractDetailsToShow.price.toLocaleString()} FCFA</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-slate-800/80 pt-3 text-[10px] font-mono text-slate-400 space-y-1">
+                      <p><span className="text-slate-500">Garantie constructeur :</span> <span className="text-emerald-400 font-bold">2 ans (YELKOD)</span></p>
+                      <p><span className="text-slate-500">N° de Série :</span> <span className="text-white uppercase">SN-{contractDetailsToShow.productId.substring(0, 8)}-{contractDetailsToShow.id}</span></p>
+                      <p><span className="text-slate-500">Service après-vente :</span> <span className="text-white">Inclus via Koffi Support</span></p>
+                    </div>
+                  </div>
+
+                </div>
+
+                {/* Section 3: Legal Clauses Scrollable */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    Clauses Principales du Contrat
+                  </h4>
+                  <div className="h-28 overflow-y-auto border border-slate-800 bg-slate-950/50 rounded-2xl p-3.5 text-[10px] text-slate-400 leading-relaxed space-y-2">
+                    <p>
+                      <strong className="text-slate-300">ARTICLE 1 : RÉSERVE DE PROPRIÉTÉ.</strong> Il est expressément convenu entre les parties que la propriété de l'équipement désigné ci-dessus ne sera transférée à l'Acheteur qu'après le paiement intégral de toutes les échéances hebdomadaires ou mensuelles stipulées au plan de remboursement.
+                    </p>
+                    <p>
+                      <strong className="text-slate-300">ARTICLE 2 : ASSURANCE ET GARANTIE.</strong> Grâce au partenariat MonArra & YELKOD, l'équipement bénéficie d'une assurance panne et casse pendant toute la durée de la période de versement. Le SAV agréé est situé à Lomé et assure la prise en charge gratuite en cas de défaut.
+                    </p>
+                    <p>
+                      <strong className="text-slate-300">ARTICLE 3 : DÉFAUT DE PAIEMENT.</strong> En cas d'échéance non réglée après un délai de grâce de 5 jours, MonArra se réserve le droit de restreindre l'usage de l'équipement par notification d'alerte, ou de mandater la structure YELKOD pour procéder au retrait conservatoire du matériel, sans préjudice des sommes déjà perçues.
+                    </p>
+                    <p>
+                      <strong className="text-slate-300">ARTICLE 4 : DROIT APPLICABLE.</strong> Le présent contrat est régi par le code civil et commercial applicable et fait foi de titre exécutoire par signature électronique validée et cryptographiée.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Section 4: Amortization Plan / Table */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex justify-between items-center">
+                    <span>Plan d'Amortissement & Tranches</span>
+                    <span className="text-[10px] font-mono text-blue-400 lowercase">
+                      {contractDetailsToShow.installmentsPaidCount} sur {contractDetailsToShow.totalInstallmentsCount} réglées
+                    </span>
+                  </h4>
+                  <div className="border border-slate-800 bg-slate-950/20 rounded-2xl overflow-hidden">
+                    <div className="max-h-44 overflow-y-auto pr-0.5 animate-none">
+                      <table className="w-full text-[11px] text-left border-collapse">
+                        <thead className="bg-slate-950 text-slate-500 font-mono text-[9px] uppercase tracking-wider border-b border-slate-800/80 sticky top-0">
+                          <tr>
+                            <th className="py-2 px-3">N°</th>
+                            <th className="py-2 px-3">Échéance</th>
+                            <th className="py-2 px-3">Date Prévue</th>
+                            <th className="py-2 px-3">Montant</th>
+                            <th className="py-2 px-3 text-right">Statut</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/40">
+                          {Array.from({ length: contractDetailsToShow.totalInstallmentsCount }).map((_, idx) => {
+                            const isPaid = idx < contractDetailsToShow.installmentsPaidCount;
+                            const paymentRecord = isPaid ? contractDetailsToShow.paymentsHistory[idx] : null;
+                            
+                            // Estimate date
+                            let calculatedDate = contractDetailsToShow.dateCreated;
+                            try {
+                              const createdDate = new Date(contractDetailsToShow.dateCreated);
+                              if (contractDetailsToShow.frequency === 'weekly') {
+                                createdDate.setDate(createdDate.getDate() + (idx * 7));
+                              } else {
+                                createdDate.setMonth(createdDate.getMonth() + idx);
+                              }
+                              calculatedDate = createdDate.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+                            } catch (e) {}
+
+                            return (
+                              <tr key={idx} className={isPaid ? 'bg-emerald-500/[0.02] text-slate-400' : 'text-slate-300'}>
+                                <td className="py-2 px-3 font-mono text-slate-500">#{idx + 1}</td>
+                                <td className="py-2 px-3 font-semibold">Tranche de versement</td>
+                                <td className="py-2 px-3 font-mono text-slate-500">{paymentRecord ? paymentRecord.date : calculatedDate}</td>
+                                <td className="py-2 px-3 font-mono font-bold text-white">{contractDetailsToShow.installmentAmount.toLocaleString()} F</td>
+                                <td className="py-2 px-3 text-right">
+                                  {isPaid ? (
+                                    <span className="text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[9px] uppercase">
+                                      Réglé
+                                    </span>
+                                  ) : (
+                                    <span className="text-amber-400 font-bold bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded text-[9px] uppercase">
+                                      À venir
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 5: Signature block */}
+                {contractDetailsToShow.signatureData && (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border border-slate-800 bg-slate-950/60 rounded-2xl p-4">
+                    <div className="text-center sm:text-left space-y-1">
+                      <p className="text-[10px] text-slate-500 uppercase tracking-wider font-mono">Horodatage & Preuve MonArra</p>
+                      <p className="text-xs text-white font-bold">Signé le {contractDetailsToShow.dateCreated}</p>
+                      <p className="text-[8px] text-slate-600 font-mono tracking-tight select-all truncate max-w-[280px]">
+                        BLOCK_ID: {contractDetailsToShow.id}-SHA256-{contractDetailsToShow.productId.substring(0,6)}
+                      </p>
+                    </div>
+                    <div className="border border-dashed border-slate-800 bg-slate-900 rounded-xl px-4 py-2 text-center min-w-[150px]">
+                      <span className="text-[8px] text-slate-500 uppercase tracking-wider block mb-1">Signature Numérique</span>
+                      {contractDetailsToShow.signatureData.startsWith('text:') ? (
+                        <p className="text-base text-blue-400 italic font-display">{contractDetailsToShow.signatureData.replace('text:', '')}</p>
+                      ) : (
+                        <img
+                          src={contractDetailsToShow.signatureData}
+                          alt="Signature client"
+                          className="h-8 mx-auto object-contain invert brightness-125 font-sans"
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Footer actions */}
+                <div className="flex items-center gap-3 pt-2">
+                  <button
+                    onClick={() => generateContractPDF(contractDetailsToShow, userProfile)}
+                    className="flex-1 flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold py-3 px-4 rounded-xl text-xs transition-all border border-slate-700 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    Télécharger PDF Signé
+                  </button>
+                  <button
+                    onClick={() => {
+                      handleTabChange('chat');
+                      setContractDetailsToShow(null);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-850 border border-slate-800 text-white font-semibold py-3 px-4 rounded-xl text-xs transition-all cursor-pointer"
+                  >
+                    <MessageSquare className="w-4 h-4 text-blue-400" />
+                    Contacter Koffi (SAV)
+                  </button>
+                </div>
+
+              </div>
+            </motion.div>
+          ) : selectedProduct ? (
             <ProductDetailsPage
               product={selectedProduct}
               onBack={() => {
@@ -2037,8 +2330,8 @@ export default function App() {
               {/* Actions */}
               <div className="flex items-center gap-3 pt-2 font-sans">
                 <button
-                  onClick={() => alert("Impression / téléchargement du contrat PDF certifié démarré (Simulation).")}
-                  className="flex-1 flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold py-2.5 px-4 rounded-xl text-xs transition-all border border-slate-700"
+                  onClick={() => generateInvoicePDF(invoiceToShow, userProfile)}
+                  className="flex-1 flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold py-2.5 px-4 rounded-xl text-xs transition-all border border-slate-700 cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   Facture PDF
@@ -2055,242 +2348,6 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* FULL CONTRACT DETAILS MODAL */}
-      <AnimatePresence>
-        {contractDetailsToShow && (
-          <div id="contract-details-overlay" className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl p-6 md:p-8 relative text-left space-y-6 font-sans my-8"
-            >
-              <button
-                onClick={() => setContractDetailsToShow(null)}
-                className="absolute top-4 right-4 p-2 rounded-xl bg-slate-850 hover:bg-slate-800 text-slate-400 hover:text-white transition-all text-xs font-semibold flex items-center gap-1.5 cursor-pointer z-10"
-              >
-                Fermer
-              </button>
-
-              {/* Title & Status */}
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800 pb-5">
-                <div>
-                  <span className="text-[10px] font-mono font-bold text-blue-400 uppercase tracking-widest bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-md">
-                    MonArra Finance & YELKOD
-                  </span>
-                  <h3 className="text-xl font-bold font-display text-white mt-1.5">
-                    Contrat de Vente Réserve de Propriété
-                  </h3>
-                  <p className="text-xs text-slate-500 font-mono mt-0.5">Réf : #CT-MONARRA-{contractDetailsToShow.id}</p>
-                </div>
-                <div>
-                  {contractDetailsToShow.status === 'completed' ? (
-                    <span className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                      <Check className="w-3.5 h-3.5" />
-                      Soldé & Transféré
-                    </span>
-                  ) : (
-                    <span className="bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 animate-pulse">
-                      <Shield className="w-3.5 h-3.5" />
-                      Encours de Versement
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Grid 2 Columns: Parties & Equipment */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                {/* Section 1: Parties */}
-                <div className="space-y-3 bg-slate-950/30 border border-slate-800/60 rounded-2xl p-4">
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-blue-400" />
-                    Parties Contractantes
-                  </h4>
-                  <div className="space-y-2 text-xs">
-                    <div>
-                      <p className="text-slate-500 text-[10px] uppercase font-mono">Le Vendeur & Financeur :</p>
-                      <p className="text-white font-bold">MonArra S.A. & Etablissements YELKOD</p>
-                      <p className="text-slate-400">Lomé / Cotonou / Diaspora</p>
-                    </div>
-                    <div className="border-t border-slate-800/80 pt-2">
-                      <p className="text-slate-500 text-[10px] uppercase font-mono">L'Acheteur :</p>
-                      <p className="text-white font-bold">{userProfile.firstname} {userProfile.name}</p>
-                      <p className="text-slate-400">{userProfile.phone} - {userProfile.email}</p>
-                    </div>
-                    {contractDetailsToShow.recipientName && (
-                      <div className="border-t border-slate-800/80 pt-2 bg-blue-500/5 -mx-2 px-2 py-1 rounded-xl">
-                        <p className="text-blue-400 text-[10px] font-bold uppercase font-mono">Bénéficiaire désigné (Togo) :</p>
-                        <p className="text-white font-bold">{contractDetailsToShow.recipientName}</p>
-                        <p className="text-slate-400">Tél : {contractDetailsToShow.recipientPhone} - Ville : {contractDetailsToShow.recipientCity}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Section 2: Equipment Specs */}
-                <div className="space-y-3 bg-slate-950/30 border border-slate-800/60 rounded-2xl p-4 flex flex-col justify-between">
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
-                      <ShoppingBag className="w-3.5 h-3.5 text-blue-400" />
-                      Équipement Financé
-                    </h4>
-                    <div className="flex gap-3 text-xs">
-                      <img 
-                        src={contractDetailsToShow.productImage} 
-                        alt={contractDetailsToShow.productName} 
-                        className="w-12 h-12 rounded-xl border border-slate-800 bg-slate-900 object-cover"
-                      />
-                      <div>
-                        <p className="text-white font-bold">{contractDetailsToShow.productName}</p>
-                        <p className="text-slate-400">Prix catalogue : {contractDetailsToShow.price.toLocaleString()} FCFA</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="border-t border-slate-800/80 pt-3 text-[10px] font-mono text-slate-400 space-y-1">
-                    <p><span className="text-slate-500">Garantie constructeur :</span> <span className="text-emerald-400 font-bold">2 ans (YELKOD)</span></p>
-                    <p><span className="text-slate-500">N° de Série :</span> <span className="text-white uppercase">SN-{contractDetailsToShow.productId.substring(0, 8)}-{contractDetailsToShow.id}</span></p>
-                    <p><span className="text-slate-500">Service après-vente :</span> <span className="text-white">Inclus via Koffi Support</span></p>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Section 3: Legal Clauses Scrollable */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                  Clauses Principales du Contrat
-                </h4>
-                <div className="h-28 overflow-y-auto border border-slate-800 bg-slate-950/50 rounded-2xl p-3.5 text-[10px] text-slate-400 leading-relaxed space-y-2">
-                  <p>
-                    <strong className="text-slate-300">ARTICLE 1 : RÉSERVE DE PROPRIÉTÉ.</strong> Il est expressément convenu entre les parties que la propriété de l'équipement désigné ci-dessus ne sera transférée à l'Acheteur qu'après le paiement intégral de toutes les échéances hebdomadaires ou mensuelles stipulées au plan de remboursement.
-                  </p>
-                  <p>
-                    <strong className="text-slate-300">ARTICLE 2 : ASSURANCE ET GARANTIE.</strong> Grâce au partenariat MonArra & YELKOD, l'équipement bénéficie d'une assurance panne et casse pendant toute la durée de la période de versement. Le SAV agréé est situé à Lomé et assure la prise en charge gratuite en cas de défaut.
-                  </p>
-                  <p>
-                    <strong className="text-slate-300">ARTICLE 3 : DÉFAUT DE PAIEMENT.</strong> En cas d'échéance non réglée après un délai de grâce de 5 jours, MonArra se réserve le droit de restreindre l'usage de l'équipement par notification d'alerte, ou de mandater la structure YELKOD pour procéder au retrait conservatoire du matériel, sans préjudice des sommes déjà perçues.
-                  </p>
-                  <p>
-                    <strong className="text-slate-300">ARTICLE 4 : DROIT APPLICABLE.</strong> Le présent contrat est régi par le code civil et commercial applicable et fait foi de titre exécutoire par signature électronique validée et cryptographiée.
-                  </p>
-                </div>
-              </div>
-
-              {/* Section 4: Amortization Plan / Table */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex justify-between items-center">
-                  <span>Plan d'Amortissement & Tranches</span>
-                  <span className="text-[10px] font-mono text-blue-400 lowercase">
-                    {contractDetailsToShow.installmentsPaidCount} sur {contractDetailsToShow.totalInstallmentsCount} réglées
-                  </span>
-                </h4>
-                <div className="border border-slate-800 bg-slate-950/20 rounded-2xl overflow-hidden">
-                  <div className="max-h-44 overflow-y-auto pr-0.5 animate-none">
-                    <table className="w-full text-[11px] text-left border-collapse">
-                      <thead className="bg-slate-950 text-slate-500 font-mono text-[9px] uppercase tracking-wider border-b border-slate-800/80 sticky top-0">
-                        <tr>
-                          <th className="py-2 px-3">N°</th>
-                          <th className="py-2 px-3">Échéance</th>
-                          <th className="py-2 px-3">Date Prévue</th>
-                          <th className="py-2 px-3">Montant</th>
-                          <th className="py-2 px-3 text-right">Statut</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-800/40">
-                        {Array.from({ length: contractDetailsToShow.totalInstallmentsCount }).map((_, idx) => {
-                          const isPaid = idx < contractDetailsToShow.installmentsPaidCount;
-                          const paymentRecord = isPaid ? contractDetailsToShow.paymentsHistory[idx] : null;
-                          
-                          // Estimate date
-                          let calculatedDate = contractDetailsToShow.dateCreated;
-                          try {
-                            const createdDate = new Date(contractDetailsToShow.dateCreated);
-                            if (contractDetailsToShow.frequency === 'weekly') {
-                              createdDate.setDate(createdDate.getDate() + (idx * 7));
-                            } else {
-                              createdDate.setMonth(createdDate.getMonth() + idx);
-                            }
-                            calculatedDate = createdDate.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-                          } catch (e) {}
-
-                          return (
-                            <tr key={idx} className={isPaid ? 'bg-emerald-500/[0.02] text-slate-400' : 'text-slate-300'}>
-                              <td className="py-2 px-3 font-mono text-slate-500">#{idx + 1}</td>
-                              <td className="py-2 px-3 font-semibold">Tranche de versement</td>
-                              <td className="py-2 px-3 font-mono text-slate-500">{paymentRecord ? paymentRecord.date : calculatedDate}</td>
-                              <td className="py-2 px-3 font-mono font-bold text-white">{contractDetailsToShow.installmentAmount.toLocaleString()} F</td>
-                              <td className="py-2 px-3 text-right">
-                                {isPaid ? (
-                                  <span className="text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[9px] uppercase">
-                                    Réglé
-                                  </span>
-                                ) : (
-                                  <span className="text-amber-400 font-bold bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded text-[9px] uppercase">
-                                    À venir
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 5: Signature block */}
-              {contractDetailsToShow.signatureData && (
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border border-slate-800 bg-slate-950/60 rounded-2xl p-4">
-                  <div className="text-center sm:text-left space-y-1">
-                    <p className="text-[10px] text-slate-500 uppercase tracking-wider font-mono">Horodatage & Preuve MonArra</p>
-                    <p className="text-xs text-white font-bold">Signé le {contractDetailsToShow.dateCreated}</p>
-                    <p className="text-[8px] text-slate-600 font-mono tracking-tight select-all truncate max-w-[280px]">
-                      BLOCK_ID: {contractDetailsToShow.id}-SHA256-{contractDetailsToShow.productId.substring(0,6)}
-                    </p>
-                  </div>
-                  <div className="border border-dashed border-slate-800 bg-slate-900 rounded-xl px-4 py-2 text-center min-w-[150px]">
-                    <span className="text-[8px] text-slate-500 uppercase tracking-wider block mb-1">Signature Numérique</span>
-                    {contractDetailsToShow.signatureData.startsWith('text:') ? (
-                      <p className="text-base text-blue-400 italic font-display">{contractDetailsToShow.signatureData.replace('text:', '')}</p>
-                    ) : (
-                      <img
-                        src={contractDetailsToShow.signatureData}
-                        alt="Signature client"
-                        className="h-8 mx-auto object-contain invert brightness-125 font-sans"
-                      />
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Footer actions */}
-              <div className="flex items-center gap-3 pt-2">
-                <button
-                  onClick={() => alert("Impression du contrat légal signée démarrée (Simulation).")}
-                  className="flex-1 flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold py-3 px-4 rounded-xl text-xs transition-all border border-slate-700 cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  Télécharger PDF Signé
-                </button>
-                <button
-                  onClick={() => {
-                    handleTabChange('chat');
-                    setContractDetailsToShow(null);
-                  }}
-                  className="flex-1 flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-850 border border-slate-800 text-white font-semibold py-3 px-4 rounded-xl text-xs transition-all cursor-pointer"
-                >
-                  <MessageSquare className="w-4 h-4 text-blue-400" />
-                  Contacter Koffi (SAV)
-                </button>
-              </div>
-
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
 
       {/* FLOATING SYSTEM BOTTOM NAVIGATION TABS */}
       {isLoggedIn && (
@@ -2583,6 +2640,77 @@ export default function App() {
               </div>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* AUTO-SUGGESTION UPCOMING PAYMENT TOAST */}
+      <AnimatePresence>
+        {activeToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 50, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.9 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+            id="upcoming-payment-toast"
+            className="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto md:w-96 z-40 bg-slate-900/95 border border-blue-500/30 backdrop-blur-md rounded-2xl shadow-2xl p-4 flex flex-col gap-3 font-sans"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400">
+                  <Bell className="w-4 h-4 animate-bounce" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-white tracking-wide">
+                    Échéance proche dans 3 jours !
+                  </h4>
+                  <p className="text-[10px] text-blue-400 font-mono">
+                    Contrat #CT-{activeToast.subscription.id.substring(0, 8).toUpperCase()}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  const key = `monarra_dismissed_toast_${activeToast.subscription.id}_${activeToast.subscription.nextDueDate}`;
+                  localStorage.setItem(key, 'true');
+                  setActiveToast(null);
+                }}
+                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-all cursor-pointer"
+                title="Ignorer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {activeToast.message}
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                onClick={() => {
+                  const key = `monarra_dismissed_toast_${activeToast.subscription.id}_${activeToast.subscription.nextDueDate}`;
+                  localStorage.setItem(key, 'true');
+                  setActiveToast(null);
+                }}
+                className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition-all cursor-pointer"
+              >
+                Plus tard
+              </button>
+              <button
+                onClick={() => {
+                  setPayingSubscription(activeToast.subscription);
+                  setPayingAmount(activeToast.subscription.installmentAmount);
+                  const key = `monarra_dismissed_toast_${activeToast.subscription.id}_${activeToast.subscription.nextDueDate}`;
+                  localStorage.setItem(key, 'true');
+                  setActiveToast(null);
+                }}
+                className="flex items-center gap-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-1.5 px-3 rounded-lg text-[11px] shadow-md transition-all cursor-pointer"
+              >
+                <CreditCard className="w-3.5 h-3.5" />
+                Régler la tranche
+              </button>
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
 

@@ -4,7 +4,8 @@ import {
   LayoutDashboard, ShoppingBag, FolderOpen, Users, MessageSquare, 
   Plus, Edit2, Trash2, Tag, ShieldAlert, LogOut, Check, ArrowLeft,
   DollarSign, FileText, Calendar, TrendingUp, Sparkles, Upload, Send,
-  User, CheckCheck, HelpCircle, Eye, Shield, Percent, AlertCircle
+  User, CheckCheck, HelpCircle, Eye, Shield, Percent, AlertCircle,
+  X, List, Grid, CreditCard
 } from 'lucide-react';
 import { Product, Subscription, UserProfile, ChatMessage } from '../types';
 
@@ -67,6 +68,12 @@ export default function AdminPanel({
 
   // Clients list search
   const [clientSearch, setClientSearch] = useState('');
+
+  // Interactive Table Action States & Modals
+  const [productViewMode, setProductViewMode] = useState<'table' | 'grid'>('table');
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedClient, setSelectedClient] = useState<any | null>(null);
+  const [selectedSubscription, setSelectedSubscription] = useState<Subscription | null>(null);
 
   // Load chat history from the same local storage key used by DirectChat
   useEffect(() => {
@@ -720,13 +727,14 @@ export default function AdminPanel({
                         <th className="py-2 px-3">Total Financement</th>
                         <th className="py-2 px-3">Fréquence</th>
                         <th className="py-2 px-3">Échéance</th>
-                        <th className="py-2 px-3 text-right">Statut</th>
+                        <th className="py-2 px-3">Statut</th>
+                        <th className="py-2 px-3 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/40">
                       {subscriptions.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="py-8 text-center text-slate-500">Aucun contrat souscrit pour le moment.</td>
+                          <td colSpan={8} className="py-8 text-center text-slate-500">Aucun contrat souscrit pour le moment.</td>
                         </tr>
                       ) : (
                         subscriptions.map((sub) => (
@@ -749,12 +757,21 @@ export default function AdminPanel({
                             <td className="py-3 px-3 font-mono text-white font-bold">{sub.price.toLocaleString()} F</td>
                             <td className="py-3 px-3 font-mono text-slate-400">{sub.frequency === 'monthly' ? 'Mensuel' : 'Hebdo'}</td>
                             <td className="py-3 px-3 text-slate-400">{sub.installmentsPaidCount} / {sub.totalInstallmentsCount} réglées</td>
-                            <td className="py-3 px-3 text-right">
+                            <td className="py-3 px-3">
                               {sub.status === 'completed' ? (
                                 <span className="text-[10px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-bold px-2 py-1 rounded-xl">Soldé</span>
                               ) : (
                                 <span className="text-[10px] bg-blue-500/10 border border-blue-500/20 text-blue-400 font-bold px-2 py-1 rounded-xl">Actif</span>
                               )}
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              <button
+                                onClick={() => setSelectedSubscription(sub)}
+                                className="inline-flex items-center gap-1.5 bg-slate-950 hover:bg-blue-500/15 border border-slate-800 text-slate-300 hover:text-blue-400 px-2.5 py-1.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-blue-400" />
+                                Détails
+                              </button>
                             </td>
                           </tr>
                         ))
@@ -788,105 +805,241 @@ export default function AdminPanel({
                 </button>
               </div>
 
-              {/* Filters Bar */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
+              {/* Filters Bar & Toggle view mode */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row justify-between items-center gap-3">
                 <input
                   type="text"
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
                   placeholder="Rechercher par nom ou catégorie..."
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50"
+                  className="w-full md:flex-1 bg-slate-950 border border-slate-800 rounded-xl py-2.5 px-3 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50"
                 />
-                <div className="text-xs text-slate-400 flex items-center gap-2 font-mono">
-                  <span>Total : <strong>{filteredProductsList.length}</strong> produit(s)</span>
+                
+                <div className="flex items-center gap-3 self-end md:self-auto flex-shrink-0">
+                  <div className="bg-slate-950 border border-slate-800 p-1 rounded-xl flex gap-1">
+                    <button
+                      onClick={() => setProductViewMode('table')}
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                        productViewMode === 'table' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <List className="w-3.5 h-3.5" />
+                      Tableau
+                    </button>
+                    <button
+                      onClick={() => setProductViewMode('grid')}
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                        productViewMode === 'grid' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Grid className="w-3.5 h-3.5" />
+                      Grille
+                    </button>
+                  </div>
+                  <div className="text-xs text-slate-400 font-mono">
+                    <span>Total : <strong>{filteredProductsList.length}</strong> produit(s)</span>
+                  </div>
                 </div>
               </div>
 
-              {/* Products Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredProductsList.map((prod) => {
-                  const hasDiscount = prod.discount > 0;
-                  const discountedPrice = hasDiscount ? prod.price * (1 - prod.discount / 100) : prod.price;
+              {/* PRODUCTS DATA VIEW */}
+              {productViewMode === 'table' ? (
+                /* Interactive Products Table */
+                <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/60 backdrop-blur-md shadow-xl">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead className="bg-slate-950 text-slate-400 font-mono text-[10px] uppercase tracking-wider border-b border-slate-800">
+                      <tr>
+                        <th className="py-3 px-4">Équipement</th>
+                        <th className="py-3 px-4">Catégorie</th>
+                        <th className="py-3 px-4">Prix de Base</th>
+                        <th className="py-3 px-4">Réduction</th>
+                        <th className="py-3 px-4">Prix Effectif</th>
+                        <th className="py-3 px-4">Taux Assurance</th>
+                        <th className="py-3 px-4">Spécifications</th>
+                        <th className="py-3 px-4 text-center">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60">
+                      {filteredProductsList.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="py-12 text-center text-slate-500 font-medium">
+                            Aucun équipement trouvé correspondant à votre recherche.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredProductsList.map((prod) => {
+                          const hasDiscount = prod.discount > 0;
+                          const discountedPrice = hasDiscount ? prod.price * (1 - prod.discount / 100) : prod.price;
+                          return (
+                            <tr key={prod.id} className="hover:bg-slate-900/40 transition-all group">
+                              <td className="py-3 px-4">
+                                <div className="flex items-center gap-3">
+                                  <img 
+                                    src={prod.image} 
+                                    alt={prod.name} 
+                                    className="w-10 h-10 rounded-xl object-cover border border-slate-850 shadow-md flex-shrink-0 group-hover:scale-105 transition-transform" 
+                                    referrerPolicy="no-referrer"
+                                  />
+                                  <div className="max-w-xs">
+                                    <p className="font-bold text-white group-hover:text-blue-400 transition-colors">{prod.name}</p>
+                                    <p className="text-[10px] text-slate-400 truncate mt-0.5">{prod.description}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-3 px-4">
+                                <span className="inline-block text-[10px] font-medium bg-slate-950 text-blue-400 border border-blue-500/10 px-2 py-0.5 rounded-lg">
+                                  {prod.category}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 font-mono font-semibold text-slate-300">
+                                {prod.price.toLocaleString()} F
+                              </td>
+                              <td className="py-3 px-4">
+                                {hasDiscount ? (
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 px-1.5 py-0.5 rounded-md">
+                                    -{prod.discount}%
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-600 font-mono">-</span>
+                                )}
+                              </td>
+                              <td className="py-3 px-4 font-mono font-bold text-emerald-400">
+                                {discountedPrice.toLocaleString()} F
+                              </td>
+                              <td className="py-3 px-4 font-mono text-slate-400">
+                                {prod.insuranceRate}%
+                              </td>
+                              <td className="py-3 px-4">
+                                <span className="text-[10px] font-mono bg-slate-950 text-slate-400 border border-slate-800 px-2 py-0.5 rounded-md">
+                                  {prod.specs.length} spec(s)
+                                </span>
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="flex items-center justify-center gap-1.5">
+                                  <button
+                                    onClick={() => setSelectedProduct(prod)}
+                                    className="p-1.5 rounded-lg bg-slate-950 hover:bg-blue-500/15 border border-slate-800 text-slate-400 hover:text-blue-400 transition-all cursor-pointer flex items-center justify-center"
+                                    title="Voir les détails"
+                                  >
+                                    <Eye className="w-3.5 h-3.5 text-blue-400" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleOpenProductModal(prod)}
+                                    className="p-1.5 rounded-lg bg-slate-950 hover:bg-amber-500/15 border border-slate-800 text-slate-400 hover:text-amber-400 transition-all cursor-pointer flex items-center justify-center"
+                                    title="Modifier"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5 text-amber-400" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteProduct(prod.id)}
+                                    className="p-1.5 rounded-lg bg-slate-950 hover:bg-rose-500/15 border border-slate-800 text-slate-400 hover:text-rose-400 transition-all cursor-pointer flex items-center justify-center"
+                                    title="Supprimer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                /* Original Products Grid View */
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {filteredProductsList.map((prod) => {
+                    const hasDiscount = prod.discount > 0;
+                    const discountedPrice = hasDiscount ? prod.price * (1 - prod.discount / 100) : prod.price;
 
-                  return (
-                    <div 
-                      key={prod.id} 
-                      className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-slate-700 transition-all group"
-                    >
-                      <div className="relative">
-                        <img 
-                          src={prod.image} 
-                          alt={prod.name} 
-                          className="w-full h-40 object-cover border-b border-slate-800"
-                          referrerPolicy="no-referrer"
-                        />
-                        {/* Promo / Discount Badge */}
-                        {hasDiscount && (
-                          <span className="absolute top-2 right-2 bg-rose-500 text-slate-950 text-[10px] font-black font-mono px-2 py-0.5 rounded-md flex items-center gap-0.5 shadow-md">
-                            <Percent className="w-3 h-3" />
-                            PROMO -{prod.discount}%
+                    return (
+                      <div 
+                        key={prod.id} 
+                        className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between hover:border-slate-700 transition-all group"
+                      >
+                        <div className="relative">
+                          <img 
+                            src={prod.image} 
+                            alt={prod.name} 
+                            className="w-full h-40 object-cover border-b border-slate-800"
+                            referrerPolicy="no-referrer"
+                          />
+                          {/* Promo / Discount Badge */}
+                          {hasDiscount && (
+                            <span className="absolute top-2 right-2 bg-rose-500 text-slate-950 text-[10px] font-black font-mono px-2 py-0.5 rounded-md flex items-center gap-0.5 shadow-md">
+                              <Percent className="w-3 h-3" />
+                              PROMO -{prod.discount}%
+                            </span>
+                          )}
+                          <span className="absolute bottom-2 left-2 bg-slate-950/80 backdrop-blur-md text-[9px] font-mono font-bold text-blue-400 px-2 py-0.5 rounded">
+                            {prod.category}
                           </span>
-                        )}
-                        <span className="absolute bottom-2 left-2 bg-slate-950/80 backdrop-blur-md text-[9px] font-mono font-bold text-blue-400 px-2 py-0.5 rounded">
-                          {prod.category}
-                        </span>
-                      </div>
+                        </div>
 
-                      {/* Content */}
-                      <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-                        <div>
-                          <h4 className="text-sm font-bold text-white group-hover:text-blue-400 transition-all">{prod.name}</h4>
-                          <p className="text-[11px] text-slate-400 mt-1 line-clamp-2 leading-relaxed">{prod.description}</p>
-                          
-                          {/* Price detail */}
-                          <div className="mt-3 flex items-baseline gap-2">
-                            {hasDiscount ? (
-                              <>
-                                <span className="text-sm font-black text-rose-400">{discountedPrice.toLocaleString()} FCFA</span>
-                                <span className="text-[10px] text-slate-500 line-through">{prod.price.toLocaleString()} F</span>
-                              </>
-                            ) : (
-                              <span className="text-sm font-black text-white">{prod.price.toLocaleString()} FCFA</span>
-                            )}
+                        {/* Content */}
+                        <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
+                          <div>
+                            <h4 className="text-sm font-bold text-white group-hover:text-blue-400 transition-all">{prod.name}</h4>
+                            <p className="text-[11px] text-slate-400 mt-1 line-clamp-2 leading-relaxed">{prod.description}</p>
+                            
+                            {/* Price detail */}
+                            <div className="mt-3 flex items-baseline gap-2">
+                              {hasDiscount ? (
+                                <>
+                                  <span className="text-sm font-black text-rose-400">{discountedPrice.toLocaleString()} FCFA</span>
+                                  <span className="text-[10px] text-slate-500 line-through">{prod.price.toLocaleString()} F</span>
+                                </>
+                              ) : (
+                                <span className="text-sm font-black text-white">{prod.price.toLocaleString()} FCFA</span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Details parameters */}
+                          <div className="border-t border-slate-800/85 pt-3 space-y-1.5">
+                            <p className="text-[10px] text-slate-400 flex justify-between font-mono">
+                              <span>Taux d'assurance :</span>
+                              <span className="text-white font-bold">{prod.insuranceRate}% / versement</span>
+                            </p>
+                            <div className="text-[9px] text-slate-500 font-mono flex flex-wrap gap-1">
+                              {prod.specs.map((sp, sIdx) => (
+                                <span key={sIdx} className="bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800/80">{sp}</span>
+                              ))}
+                            </div>
                           </div>
                         </div>
 
-                        {/* Details parameters */}
-                        <div className="border-t border-slate-800/85 pt-3 space-y-1.5">
-                          <p className="text-[10px] text-slate-400 flex justify-between font-mono">
-                            <span>Taux d'assurance :</span>
-                            <span className="text-white font-bold">{prod.insuranceRate}% / versement</span>
-                          </p>
-                          <div className="text-[9px] text-slate-500 font-mono flex flex-wrap gap-1">
-                            {prod.specs.map((sp, sIdx) => (
-                              <span key={sIdx} className="bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800/80">{sp}</span>
-                            ))}
-                          </div>
+                        {/* Actions */}
+                        <div className="p-3 bg-slate-950 border-t border-slate-800/80 flex items-center gap-2">
+                          <button
+                            onClick={() => setSelectedProduct(prod)}
+                            className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition-all cursor-pointer"
+                            title="Voir les détails"
+                          >
+                            <Eye className="w-4 h-4 text-blue-400" />
+                          </button>
+                          <button
+                            onClick={() => handleOpenProductModal(prod)}
+                            className="flex-1 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-300 hover:text-white transition-all text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Edit2 className="w-3 h-3 text-amber-400" />
+                            Modifier
+                          </button>
+                          <button
+                            onClick={() => handleDeleteProduct(prod.id)}
+                            className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-500/10 border border-slate-800 hover:border-rose-500/20 text-slate-500 hover:text-rose-400 transition-all cursor-pointer"
+                            title="Supprimer le produit"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-                      </div>
 
-                      {/* Actions */}
-                      <div className="p-3 bg-slate-950 border-t border-slate-800/80 flex items-center gap-2">
-                        <button
-                          onClick={() => handleOpenProductModal(prod)}
-                          className="flex-1 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-300 hover:text-white transition-all text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <Edit2 className="w-3 h-3 text-blue-400" />
-                          Modifier
-                        </button>
-                        <button
-                          onClick={() => handleDeleteProduct(prod.id)}
-                          className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-500/10 border border-slate-800 hover:border-rose-500/20 text-slate-500 hover:text-rose-400 transition-all cursor-pointer"
-                          title="Supprimer le produit"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
                       </div>
-
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
 
             </div>
           )}
@@ -1032,78 +1185,80 @@ export default function AdminPanel({
                 />
               </div>
 
-              {/* Clients Cards Grid */}
-              <div className="space-y-4">
-                {filteredClients.map((cli) => {
-                  return (
-                    <div 
-                      key={cli.id} 
-                      className="bg-slate-900 border border-slate-800 rounded-2xl p-5 text-left space-y-4 hover:border-slate-700 transition-all"
-                    >
-                      {/* Name, location */}
-                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-800/60 pb-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-blue-600/10 border border-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-sm">
-                            {cli.name[0]}
-                          </div>
-                          <div>
-                            <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
-                              {cli.name}
-                              {cli.id === 'client-active' && (
-                                <span className="text-[9px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded uppercase font-mono">Connecté (Vous)</span>
-                              )}
-                            </h4>
-                            <p className="text-[10px] text-slate-400 mt-0.5 font-mono">{cli.email} • {cli.phone}</p>
-                          </div>
-                        </div>
-                        <div className="text-left sm:text-right">
-                          <span className="text-[10px] font-mono text-slate-500 block uppercase">Origine / Localisation</span>
-                          <span className="text-xs text-slate-200 font-bold">{cli.city}, {cli.country}</span>
-                        </div>
-                      </div>
-
-                      {/* Details specs */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs text-slate-400">
-                        <div>
-                          <p className="text-slate-500 text-[10px] font-mono uppercase">Adresse de Résidence</p>
-                          <p className="text-white font-semibold mt-0.5">{cli.address}</p>
-                        </div>
-                        <div>
-                          <p className="text-slate-500 text-[10px] font-mono uppercase">Contrats Souscrits</p>
-                          <p className="text-white font-semibold mt-0.5">{cli.contractsCount} dossier(s) de financement</p>
-                        </div>
-                        <div>
-                          <p className="text-slate-500 text-[10px] font-mono uppercase">Profil Diaspora</p>
-                          <p className="text-white font-semibold mt-0.5">{cli.isDiaspora ? 'Oui (Partage avec bénéficiaire Togo)' : 'Non (Résident Local)'}</p>
-                        </div>
-                      </div>
-
-                      {/* Display contracts if this is the active client */}
-                      {cli.id === 'client-active' && subscriptions.length > 0 && (
-                        <div className="border-t border-slate-800/80 pt-3 space-y-2">
-                          <h5 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-mono">Détails des Engagements</h5>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            {subscriptions.map(sub => (
-                              <div key={sub.id} className="bg-slate-950 p-2.5 border border-slate-800 rounded-xl space-y-1">
-                                <div className="flex justify-between items-center text-[11px]">
-                                  <span className="font-bold text-white truncate max-w-[150px]">{sub.productName}</span>
-                                  <span className={sub.status === 'completed' ? 'text-emerald-400 font-bold' : 'text-blue-400 font-bold'}>
-                                    {sub.status === 'completed' ? 'Soldé' : 'En cours'}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                                  <span>Financé : {sub.price.toLocaleString()} F</span>
-                                  <span>{sub.installmentsPaidCount}/{sub.totalInstallmentsCount} payés</span>
-                                </div>
+              {/* Clients Table Layout */}
+              <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/60 backdrop-blur-md shadow-xl">
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead className="bg-slate-950 text-slate-400 font-mono text-[10px] uppercase tracking-wider border-b border-slate-800">
+                    <tr>
+                      <th className="py-3 px-4">Client</th>
+                      <th className="py-3 px-4">Localisation</th>
+                      <th className="py-3 px-4">Profil de Résidence</th>
+                      <th className="py-3 px-4">Dossiers de Financement</th>
+                      <th className="py-3 px-4 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {filteredClients.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-12 text-center text-slate-500 font-medium">
+                          Aucun client trouvé correspondant à votre recherche.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredClients.map((cli) => (
+                        <tr key={cli.id} className="hover:bg-slate-900/40 transition-all group">
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-full bg-blue-600/10 border border-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                                {cli.name[0]}
                               </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                    </div>
-                  );
-                })}
+                              <div>
+                                <h5 className="font-bold text-white flex items-center gap-1.5">
+                                  {cli.name}
+                                  {cli.id === 'client-active' && (
+                                    <span className="text-[9px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded uppercase font-mono font-bold">Connecté</span>
+                                  )}
+                                </h5>
+                                <p className="text-[10px] text-slate-400 mt-0.5 font-mono">{cli.email} • {cli.phone}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <p className="font-semibold text-slate-200">{cli.city}, {cli.country}</p>
+                            <p className="text-[10px] text-slate-500 mt-0.5">{cli.address}</p>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            {cli.isDiaspora ? (
+                              <span className="inline-block text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded-lg">
+                                Diaspora (Togo)
+                              </span>
+                            ) : (
+                              <span className="inline-block text-[10px] font-bold bg-slate-950 text-slate-400 border border-slate-850 px-2 py-0.5 rounded-lg">
+                                Résident Local
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span className="inline-block text-[11px] font-bold font-mono text-white bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-xl">
+                              {cli.contractsCount} dossier(s)
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center justify-center">
+                              <button
+                                onClick={() => setSelectedClient(cli)}
+                                className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-blue-500/15 border border-slate-800 text-slate-400 hover:text-blue-400 transition-all cursor-pointer flex items-center gap-1.5 text-[11px] font-semibold"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                Détails & Contrats
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
 
             </div>
@@ -1415,6 +1570,388 @@ export default function AdminPanel({
                 </div>
 
               </form>
+            </motion.div>
+          </div>
+        )}
+
+        {/* SELECTED PRODUCT DETAILS MODAL */}
+        {selectedProduct && (
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden relative text-left"
+            >
+              <div className="relative h-56 w-full">
+                <img 
+                  src={selectedProduct.image} 
+                  alt={selectedProduct.name} 
+                  className="w-full h-full object-cover" 
+                  referrerPolicy="no-referrer"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent" />
+                <button
+                  onClick={() => setSelectedProduct(null)}
+                  className="absolute top-4 right-4 p-2 rounded-full bg-slate-950/80 hover:bg-slate-900 text-slate-400 hover:text-white transition-all cursor-pointer border border-slate-800/50"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+                <div className="absolute bottom-4 left-4 right-4">
+                  <span className="text-[10px] font-bold font-mono bg-blue-600 text-white px-2 py-0.5 rounded-md uppercase tracking-wider">
+                    {selectedProduct.category}
+                  </span>
+                  <h3 className="text-lg font-black text-white font-display mt-1.5 leading-snug">
+                    {selectedProduct.name}
+                  </h3>
+                </div>
+              </div>
+
+              <div className="p-6 space-y-5">
+                <div>
+                  <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-mono mb-1.5">Description</h4>
+                  <p className="text-xs text-slate-300 leading-relaxed font-sans">
+                    {selectedProduct.description}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 border-t border-b border-slate-800/60 py-4 text-xs font-sans">
+                  <div>
+                    <p className="text-slate-500 font-mono text-[9px] uppercase">Prix Catalogue</p>
+                    <p className="text-white font-extrabold text-sm mt-0.5">{selectedProduct.price.toLocaleString()} FCFA</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500 font-mono text-[9px] uppercase">Réduction (Promo)</p>
+                    <p className="text-rose-400 font-extrabold text-sm mt-0.5">
+                      {selectedProduct.discount > 0 ? `-${selectedProduct.discount}%` : 'Aucune'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500 font-mono text-[9px] uppercase">Prix après Remise</p>
+                    <p className="text-emerald-400 font-extrabold text-sm mt-0.5">
+                      {(selectedProduct.discount > 0 ? selectedProduct.price * (1 - selectedProduct.discount/100) : selectedProduct.price).toLocaleString()} FCFA
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500 font-mono text-[9px] uppercase">Assurance crédit</p>
+                    <p className="text-white font-extrabold text-sm mt-0.5">{selectedProduct.insuranceRate}% / versement</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-mono">Fiche Technique / Spécifications</h4>
+                  {selectedProduct.specs.length === 0 ? (
+                    <p className="text-xs italic text-slate-500">Aucune spécification renseignée.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {selectedProduct.specs.map((sp, idx) => (
+                        <div key={idx} className="flex items-center gap-2 bg-slate-950 p-2 border border-slate-850 rounded-xl text-xs text-slate-300">
+                          <Check className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
+                          <span className="font-medium truncate">{sp}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Actions footer */}
+                <div className="flex items-center gap-3 pt-2">
+                  <button
+                    onClick={() => {
+                      handleOpenProductModal(selectedProduct);
+                      setSelectedProduct(null);
+                    }}
+                    className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    Modifier ce Produit
+                  </button>
+                  <button
+                    onClick={() => setSelectedProduct(null)}
+                    className="flex-1 bg-slate-950 hover:bg-slate-850 border border-slate-800 text-slate-400 hover:text-white font-bold py-2.5 px-4 rounded-xl text-xs transition-all cursor-pointer text-center"
+                  >
+                    Fermer
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {/* SELECTED CLIENT DETAILS MODAL */}
+        {selectedClient && (
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl p-6 md:p-8 relative text-left space-y-6"
+            >
+              <div className="flex justify-between items-start gap-3">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-full bg-blue-600/10 border border-blue-500/20 text-blue-400 flex items-center justify-center font-black text-lg">
+                    {selectedClient.name[0]}
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-white flex items-center gap-2">
+                      {selectedClient.name}
+                      {selectedClient.isDiaspora && (
+                        <span className="text-[9px] bg-blue-500/15 border border-blue-500/30 text-blue-400 px-2 py-0.5 rounded font-bold font-mono">Diaspora</span>
+                      )}
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5 font-mono">{selectedClient.email} • {selectedClient.phone}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedClient(null)}
+                  className="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-850 border border-slate-800 text-slate-400 hover:text-white transition-all cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-b border-slate-800/60 py-4 text-xs">
+                <div>
+                  <span className="text-slate-500 font-mono text-[9px] uppercase">Adresse de Résidence</span>
+                  <p className="text-white font-semibold mt-1">{selectedClient.address}</p>
+                  <p className="text-slate-400 mt-0.5">{selectedClient.city}, {selectedClient.country}</p>
+                </div>
+                <div>
+                  <span className="text-slate-500 font-mono text-[9px] uppercase">Statut Client</span>
+                  <p className="text-white font-semibold mt-1 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    Vérifié / Solvable (MonArra Score: AA)
+                  </p>
+                  <p className="text-slate-400 mt-0.5">Dossier technique géré par YELKOD Lomé</p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-mono">Engagements de Financement Actifs</h4>
+                
+                {selectedClient.id === 'client-active' && subscriptions.length > 0 ? (
+                  <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/60">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-slate-950 text-slate-500 font-mono text-[9px] uppercase tracking-wider border-b border-slate-800">
+                        <tr>
+                          <th className="py-2.5 px-3">Équipement</th>
+                          <th className="py-2.5 px-3">Prix Dossier</th>
+                          <th className="py-2.5 px-3">Échéancier</th>
+                          <th className="py-2.5 px-3">Prochain versement</th>
+                          <th className="py-2.5 px-3">Statut</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/40">
+                        {subscriptions.map(sub => (
+                          <tr key={sub.id} className="hover:bg-slate-900/30 transition-all">
+                            <td className="py-2.5 px-3 font-semibold text-white flex items-center gap-2">
+                              <img src={sub.productImage} alt={sub.productName} className="w-6 h-6 rounded object-cover border border-slate-800" />
+                              {sub.productName}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono font-bold text-slate-300">{sub.price.toLocaleString()} F</td>
+                            <td className="py-2.5 px-3 font-mono text-slate-400">{sub.installmentsPaidCount}/{sub.totalInstallmentsCount} payés ({sub.frequency === 'monthly' ? 'M' : 'H'})</td>
+                            <td className="py-2.5 px-3 text-slate-400 font-mono">{new Date(sub.nextDueDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</td>
+                            <td className="py-2.5 px-3">
+                              <span className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                                sub.status === 'completed' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
+                              }`}>
+                                {sub.status === 'completed' ? 'Soldé' : 'En cours'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="p-6 bg-slate-950/40 rounded-xl border border-slate-850 text-center text-xs text-slate-500">
+                    Aucun engagement de financement actif pour ce client de démo (hors profil de démo principal).
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  onClick={() => setSelectedClient(null)}
+                  className="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 px-6 rounded-xl text-xs transition-all cursor-pointer"
+                >
+                  Fermer la Fiche Client
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {/* SELECTED SUBSCRIPTION DETAILS MODAL */}
+        {selectedSubscription && (
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl p-6 md:p-8 relative text-left space-y-5"
+            >
+              {/* Header */}
+              <div className="flex justify-between items-start gap-3 border-b border-slate-800 pb-4">
+                <div className="flex gap-3">
+                  <img src={selectedSubscription.productImage} alt={selectedSubscription.productName} className="w-12 h-12 rounded-xl object-cover border border-slate-800 flex-shrink-0" />
+                  <div>
+                    <span className="text-[10px] font-mono font-bold text-blue-400 uppercase">
+                      Contrat #CT-{selectedSubscription.id.substring(0, 8).toUpperCase()}
+                    </span>
+                    <h3 className="text-base font-black text-white leading-tight mt-0.5">{selectedSubscription.productName}</h3>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedSubscription(null)}
+                  className="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-850 border border-slate-800 text-slate-400 hover:text-white transition-all cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+                {/* Buyer & Recipient Info */}
+                <div className="space-y-3.5 bg-slate-950/40 p-4 border border-slate-850 rounded-2xl">
+                  <div>
+                    <h4 className="text-[9px] font-bold text-slate-500 uppercase tracking-wider font-mono mb-1">Acheteur principal</h4>
+                    <p className="font-bold text-white">{userProfile.firstname} {userProfile.name}</p>
+                    <p className="text-slate-400 text-[11px] mt-0.5">{userProfile.email} • {userProfile.phone}</p>
+                    <p className="text-slate-500 text-[10px] mt-0.5">{userProfile.address}, {userProfile.city}</p>
+                  </div>
+
+                  {selectedSubscription.recipientName && (
+                    <div className="pt-2.5 border-t border-slate-800/80">
+                      <h4 className="text-[9px] font-bold text-blue-400 uppercase tracking-wider font-mono mb-1 flex items-center gap-1">
+                        <Users className="w-3.5 h-3.5 text-blue-400" />
+                        Bénéficiaire (Togo)
+                      </h4>
+                      <p className="font-bold text-white">{selectedSubscription.recipientName}</p>
+                      <p className="text-slate-400 text-[11px] mt-0.5">Tél : {selectedSubscription.recipientPhone}</p>
+                      <p className="text-slate-500 text-[10px] mt-0.5 font-sans">Livraison : {selectedSubscription.recipientCity}</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Financing Status Parameters */}
+                <div className="space-y-3.5 bg-slate-950/40 p-4 border border-slate-850 rounded-2xl">
+                  <div>
+                    <h4 className="text-[9px] font-bold text-slate-500 uppercase tracking-wider font-mono mb-1">Informations de Financement</h4>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Valeur totale :</span>
+                        <span className="text-white font-bold">{selectedSubscription.price.toLocaleString()} FCFA</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Fréquence :</span>
+                        <span className="text-white font-semibold">{selectedSubscription.frequency === 'monthly' ? 'Mensuelle' : 'Hebdomadaire'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Montant d'une tranche :</span>
+                        <span className="text-blue-400 font-bold">{selectedSubscription.installmentAmount.toLocaleString()} FCFA</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Échéance réglées :</span>
+                        <span className="text-white font-mono">{selectedSubscription.installmentsPaidCount} / {selectedSubscription.totalInstallmentsCount}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-slate-800/80 text-[11px]">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Date de souscription :</span>
+                      <span className="text-white font-mono">{selectedSubscription.dateCreated}</span>
+                    </div>
+                    <div className="flex justify-between mt-1">
+                      <span className="text-slate-400">Prochaine échéance :</span>
+                      <span className="text-amber-400 font-mono font-bold">
+                        {selectedSubscription.installmentsPaidCount >= selectedSubscription.totalInstallmentsCount 
+                          ? 'Entièrement payé' 
+                          : selectedSubscription.nextDueDate}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Signature section */}
+              <div className="bg-slate-950/50 p-4 border border-slate-850 rounded-2xl space-y-2 text-xs">
+                <h4 className="text-[9px] font-bold text-slate-500 uppercase tracking-wider font-mono flex items-center gap-1">
+                  <ShieldAlert className="w-3.5 h-3.5 text-emerald-400" />
+                  Statut de Propriété & Signatures
+                </h4>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Le contrat stipule une <strong className="text-white">clause de réserve de propriété</strong> en faveur de MonArra jusqu'au paiement intégral de la dernière tranche.
+                </p>
+                <div className="grid grid-cols-2 gap-4 pt-2 text-[10px]">
+                  <div className="border border-slate-800 p-2 rounded-xl bg-slate-950 text-center">
+                    <span className="text-slate-500 block mb-1">Signature Koffi (YELKOD/MonArra)</span>
+                    <span className="text-white font-serif italic text-xs block py-1 border-t border-slate-900 mt-1">Koffi Jean WAKAD</span>
+                  </div>
+                  <div className="border border-slate-800 p-2 rounded-xl bg-slate-950 text-center">
+                    <span className="text-slate-500 block mb-1">Signature Client</span>
+                    {selectedSubscription.signatureData ? (
+                      selectedSubscription.signatureData.startsWith('text:') ? (
+                        <span className="text-blue-400 font-bold italic text-xs block py-1 border-t border-slate-900 mt-1">
+                          {selectedSubscription.signatureData.substring(5)}
+                        </span>
+                      ) : (
+                        <img src={selectedSubscription.signatureData} className="max-h-8 object-contain mx-auto mt-1" />
+                      )
+                    ) : (
+                      <span className="text-rose-400 block font-mono">Non signée</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Payments History timeline / sub-table */}
+              <div className="space-y-3.5">
+                <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-mono">Historique des Versements Encaissement</h4>
+                <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/60 max-h-48 overflow-y-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-slate-950 text-slate-500 font-mono text-[9px] uppercase tracking-wider border-b border-slate-800">
+                      <tr>
+                        <th className="py-2 px-3">Date</th>
+                        <th className="py-2 px-3">Mode</th>
+                        <th className="py-2 px-3">Montant payé</th>
+                        <th className="py-2 px-3 text-right">Statut</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/40">
+                      {selectedSubscription.paymentsHistory.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="py-6 text-center text-slate-500 font-mono text-[11px]">Aucun versement enregistré.</td>
+                        </tr>
+                      ) : (
+                        selectedSubscription.paymentsHistory.map((p) => (
+                          <tr key={p.id} className="hover:bg-slate-900/30 transition-all font-mono">
+                            <td className="py-2 px-3 text-slate-300 text-[11px]">{p.date}</td>
+                            <td className="py-2 px-3 text-slate-400">{p.method}</td>
+                            <td className="py-2 px-3 text-white font-bold">{p.amount.toLocaleString()} FCFA</td>
+                            <td className="py-2 px-3 text-right">
+                              <span className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                                p.status === 'success' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                              }`}>
+                                {p.status === 'success' ? 'Validé' : 'En attente'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  onClick={() => setSelectedSubscription(null)}
+                  className="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 px-6 rounded-xl text-xs transition-all cursor-pointer"
+                >
+                  Fermer les Détails
+                </button>
+              </div>
             </motion.div>
           </div>
         )}
