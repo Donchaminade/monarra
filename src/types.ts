@@ -65,6 +65,10 @@ export interface UserProfile {
   city: string;
   address: string;
   profilePicture?: string;
+  incomeProofStatus?: 'none' | 'pending' | 'verified';
+  incomeProofType?: string;
+  incomeProofUrl?: string;
+  incomeProofDateSubmitted?: string;
 }
 
 export interface ChatMessage {

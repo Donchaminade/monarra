@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   TrendingUp, CreditCard, Shield, Clock, PlusCircle, ArrowRight, 
-  Coins, Sparkles, AlertCircle, ShoppingBag, ArrowUpRight, CheckCircle2, ChevronRight, ChevronLeft
+  Coins, Sparkles, AlertCircle, ShoppingBag, ArrowUpRight, CheckCircle2, ChevronRight, ChevronLeft,
+  Unlock, Camera
 } from 'lucide-react';
-import { Subscription, Product } from '../types';
+import { Subscription, Product, UserProfile } from '../types';
 import { 
   ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, 
   CartesianGrid, Tooltip
@@ -48,6 +49,8 @@ interface DashboardProps {
   onSelectProduct: (product: Product) => void;
   products: Product[];
   onPayInstallment: (sub: Subscription) => void;
+  userProfile: UserProfile;
+  onOpenIncomeProof: () => void;
 }
 
 export default function Dashboard({ 
@@ -56,7 +59,9 @@ export default function Dashboard({
   onNavigate, 
   products, 
   onSelectProduct,
-  onPayInstallment
+  onPayInstallment,
+  userProfile,
+  onOpenIncomeProof
 }: DashboardProps) {
   const [activePromoIndex, setActivePromoIndex] = useState(0);
 
@@ -261,6 +266,35 @@ export default function Dashboard({
           </div>
         </div>
       </motion.div>
+
+      {/* BANNER FOR FLEXIBLE PAYMENTS */}
+      {(!userProfile.incomeProofStatus || userProfile.incomeProofStatus === 'none') && (
+        <motion.div 
+          variants={itemVariants}
+          className="p-5 rounded-3xl bg-gradient-to-r from-blue-600/10 via-blue-900/10 to-slate-900/40 border border-blue-500/20 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg"
+        >
+          <div className="flex items-start gap-3 text-left">
+            <div className="p-2.5 rounded-2xl bg-blue-500/15 text-blue-400 border border-blue-500/20 flex-shrink-0 mt-0.5">
+              <Sparkles className="w-5 h-5 text-blue-400" />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-white flex items-center gap-2 font-display">
+                Débloquez les échéanciers trimestriels et annuels 🔓
+              </h4>
+              <p className="text-xs text-slate-400 mt-1 leading-relaxed max-w-2xl">
+                Prenez en photo votre justificatif de revenus (fiche de paie, relevé bancaire, carte d'opérateur) en moins d'une minute pour débloquer de nouveaux modes de paiement plus flexibles et des tranches de remboursement allégées.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onOpenIncomeProof}
+            className="w-full md:w-auto bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0"
+          >
+            <Camera className="w-4 h-4" />
+            Certifier mes revenus
+          </button>
+        </motion.div>
+      )}
 
       {/* 2. STATS GRID */}
       <motion.div 
@@ -614,6 +648,29 @@ export default function Dashboard({
                 <span>Gérer mes Informations</span>
               </div>
               <ArrowUpRight className="w-4 h-4 text-slate-500 group-hover:text-white transition-colors" />
+            </button>
+
+            <button
+              onClick={onOpenIncomeProof}
+              className="w-full flex items-center justify-between p-4 rounded-2xl bg-slate-950 hover:bg-blue-500/10 border border-slate-800 hover:border-blue-500/20 text-slate-300 hover:text-blue-400 transition-all group font-medium text-xs text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                {userProfile.incomeProofStatus === 'verified' ? (
+                  <Unlock className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                ) : (
+                  <Camera className="w-4 h-4 text-blue-400 flex-shrink-0" />
+                )}
+                <span>
+                  {userProfile.incomeProofStatus === 'verified' 
+                    ? 'Solvabilité : Certifiée (Score AA)' 
+                    : 'Débloquer Échéances Flexibles'}
+                </span>
+              </div>
+              {userProfile.incomeProofStatus === 'verified' ? (
+                <span className="text-[9px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded uppercase font-mono font-bold">Actif</span>
+              ) : (
+                <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-blue-400 transform group-hover:translate-x-1 transition-all" />
+              )}
             </button>
           </div>
         </motion.div>

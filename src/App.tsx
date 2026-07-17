@@ -5,7 +5,8 @@ import {
   AlertTriangle, FileText, Download, Globe, Smartphone, 
   HelpCircle, Eye, Sparkles, ChevronRight, Info, Shield, 
   QrCode, Clock, Coins, Mail, MapPin, CheckCircle, RefreshCw, LogOut, Home, Key,
-  Search, Filter, Calendar, MessageSquare, ArrowLeft, X
+  Search, Filter, Calendar, MessageSquare, ArrowLeft, X,
+  Lock, Unlock, Camera, RotateCcw
 } from 'lucide-react';
 import { Product, Subscription, OfflineAction, PushNotification, UserProfile, PaymentFrequency } from './types';
 import { PRODUCTS, DEFAULT_USER, CONTRACT_LEGAL_TEMPLATE } from './data';
@@ -24,6 +25,7 @@ import ContractsCalendar from './components/ContractsCalendar';
 import DirectChat from './components/DirectChat';
 import ProductDetailsPage from './components/ProductDetailsPage';
 import AdminPanel from './components/AdminPanel';
+import IncomeProofCapture from './components/IncomeProofCapture';
 
 export default function App() {
   // Admin Route detection
@@ -88,6 +90,9 @@ export default function App() {
 
   // Interactive Quick Guide state
   const [showTour, setShowTour] = useState<boolean>(false);
+
+  // Income proof capture modal status
+  const [showIncomeProof, setShowIncomeProof] = useState<boolean>(false);
 
   // Contracts view mode switcher (List vs Calendar)
   const [contractsViewMode, setContractsViewMode] = useState<'list' | 'calendar'>('list');
@@ -1396,6 +1401,7 @@ export default function App() {
               setPurchaseStep={setPurchaseStep}
               onConfirmSubscription={handleConfirmSubscription}
               calculateBilling={calculateBilling}
+              onOpenIncomeProof={() => setShowIncomeProof(true)}
             />
           ) : (
             <>
@@ -1442,6 +1448,8 @@ export default function App() {
                     setPayingSubscription(sub);
                     setPayingAmount(sub.installmentAmount);
                   }}
+                  userProfile={userProfile}
+                  onOpenIncomeProof={() => setShowIncomeProof(true)}
                 />
               </motion.div>
             )}
@@ -1902,6 +1910,69 @@ export default function App() {
                     setUserProfile(updated);
                   }}
                 />
+              </div>
+
+              {/* JUSTIFICATIFS DE REVENUS & FLEXIBILITÉ CARD */}
+              <div className="bg-slate-900/40 border border-slate-800 rounded-3xl p-4 sm:p-6 shadow-xl space-y-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold font-display text-white uppercase tracking-wider font-mono text-slate-400">Justificatifs de revenus</h4>
+                  {userProfile.incomeProofStatus === 'verified' ? (
+                    <span className="text-[10px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2.5 py-1 rounded-xl uppercase font-mono font-bold flex items-center gap-1">
+                      <Unlock className="w-3.5 h-3.5" />
+                      Certifié
+                    </span>
+                  ) : (
+                    <span className="text-[10px] bg-slate-950 border border-slate-850 text-slate-400 px-2.5 py-1 rounded-xl uppercase font-mono font-bold flex items-center gap-1">
+                      <Lock className="w-3.5 h-3.5" />
+                      Non Certifié
+                    </span>
+                  )}
+                </div>
+
+                {userProfile.incomeProofStatus === 'verified' ? (
+                  <div className="space-y-4 text-xs">
+                    <div className="bg-emerald-500/5 border border-emerald-500/10 p-3.5 rounded-2xl flex gap-3 text-slate-300 leading-relaxed">
+                      <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+                      <div>
+                        <p className="font-bold text-white mb-0.5">Félicitations ! Votre solvabilité est certifiée.</p>
+                        Vos plans de remboursement <strong className="text-emerald-400">Trimestriels, Annuels et Personnalisés</strong> sont désormais débloqués sur l'ensemble du catalogue.
+                      </div>
+                    </div>
+                    
+                    <div className="p-3 bg-slate-950/60 border border-slate-850 rounded-xl flex justify-between items-center text-xs font-mono">
+                      <div>
+                        <p className="text-slate-500 text-[9px] uppercase">Document fourni</p>
+                        <p className="text-white font-semibold mt-0.5">{userProfile.incomeProofType}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-slate-500 text-[9px] uppercase">Validé le</p>
+                        <p className="text-slate-400 mt-0.5 text-[11px]">{userProfile.incomeProofDateSubmitted}</p>
+                      </div>
+                    </div>
+                    
+                    <button
+                      onClick={() => setShowIncomeProof(true)}
+                      className="w-full bg-slate-950 hover:bg-slate-850 border border-slate-800 text-slate-300 hover:text-white font-bold py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Mettre à jour mon justificatif
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-4 text-xs leading-normal">
+                    <p className="text-slate-300">
+                      Pour débloquer de nouveaux plans de paiement plus longs et des tranches plus flexibles (jusqu'à 36 mois, paiements trimestriels ou annuels), soumettez une preuve de revenus certifiée par <strong className="text-blue-400">YELKOD Lomé</strong>.
+                    </p>
+                    
+                    <button
+                      onClick={() => setShowIncomeProof(true)}
+                      className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-blue-500/10"
+                    >
+                      <Camera className="w-4 h-4" />
+                      Prendre en photo un justificatif
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Form editing card */}
@@ -2728,6 +2799,19 @@ export default function App() {
           setActiveTab={(tab) => handleTabChange(tab as any)} 
         />
       )}
+
+      {/* INCOME PROOF CAPTURE MODAL */}
+      <AnimatePresence>
+        {showIncomeProof && (
+          <IncomeProofCapture
+            userProfile={userProfile}
+            onSaveProfile={(updated) => {
+              setUserProfile(updated);
+            }}
+            onClose={() => setShowIncomeProof(false)}
+          />
+        )}
+      </AnimatePresence>
 
     </div>
   );

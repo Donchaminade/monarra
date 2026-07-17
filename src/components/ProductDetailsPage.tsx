@@ -18,7 +18,10 @@ import {
   MapPin, 
   Phone, 
   User, 
-  ArrowLeft 
+  ArrowLeft,
+  Lock,
+  Unlock,
+  Camera
 } from 'lucide-react';
 import ContractSigner from './ContractSigner';
 import { motion, AnimatePresence } from 'motion/react';
@@ -51,6 +54,7 @@ interface ProductDetailsPageProps {
     installmentAmount: number;
     totalInstallments: number;
   };
+  onOpenIncomeProof?: () => void;
 }
 
 export default function ProductDetailsPage({
@@ -75,10 +79,14 @@ export default function ProductDetailsPage({
   setPurchaseStep,
   onConfirmSubscription,
   calculateBilling,
+  onOpenIncomeProof,
 }: ProductDetailsPageProps) {
   // Image gallery state
   const productImages = product.images || [product.image];
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
+  
+  // Locked payment plans explanation
+  const [lockedFreqClicked, setLockedFreqClicked] = useState<PaymentFrequency | null>(null);
 
   const billing = calculateBilling(product, subFrequency);
 
@@ -273,24 +281,39 @@ export default function ProductDetailsPage({
               </div>
 
               {/* FREQUENCY CARDS GRID */}
-              <div className="space-y-2">
+              <div className="space-y-2 text-left">
                 <label className="text-[10px] text-slate-500 font-mono uppercase font-bold tracking-wider">Fréquence de Paiement</label>
                 <div className="grid grid-cols-2 gap-2">
                   {(['weekly', 'monthly', 'quarterly', 'annually'] as PaymentFrequency[]).map((freq) => {
                     const isActive = subFrequency === freq;
+                    const isLocked = (freq === 'quarterly' || freq === 'annually') && userProfile.incomeProofStatus !== 'verified';
                     const freqBilling = calculateBilling(product, freq);
                     return (
                       <button
                         key={freq}
                         type="button"
-                        onClick={() => setSubFrequency(freq)}
-                        className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1 cursor-pointer ${
+                        onClick={() => {
+                          if (isLocked) {
+                            setLockedFreqClicked(freq);
+                          } else {
+                            setSubFrequency(freq);
+                            setLockedFreqClicked(null);
+                          }
+                        }}
+                        className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1 cursor-pointer relative ${
                           isActive
                             ? 'bg-blue-600/10 border-blue-500 text-white shadow-lg'
+                            : isLocked
+                            ? 'bg-slate-950/20 border-slate-900 text-slate-550 opacity-60'
                             : 'bg-slate-950/50 border-slate-800/80 hover:border-slate-700 text-slate-400'
                         }`}
                       >
-                        <span className="text-xs font-bold capitalize">
+                        {isLocked && (
+                          <div className="absolute top-2 right-2 p-1 bg-slate-950/80 rounded-lg text-slate-500">
+                            <Lock className="w-3 h-3" />
+                          </div>
+                        )}
+                        <span className="text-xs font-bold capitalize flex items-center gap-1">
                           {freq === 'weekly' ? 'Hebdomadaire' : freq === 'monthly' ? 'Mensuel' : freq === 'quarterly' ? 'Trimestriel' : 'Annuel'}
                         </span>
                         <span className="text-[9px] font-mono text-slate-500 block leading-tight">
@@ -303,6 +326,52 @@ export default function ProductDetailsPage({
                     );
                   })}
                 </div>
+
+                {/* HELP BANNER FOR LOCKED FREQUENCIES */}
+                <AnimatePresence>
+                  {lockedFreqClicked && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 10 }}
+                      className="p-4 rounded-2xl bg-blue-600/10 border border-blue-500/20 text-left space-y-3 mt-3"
+                    >
+                      <div className="flex gap-2.5 items-start">
+                        <div className="p-1.5 rounded-lg bg-blue-500/15 text-blue-400 flex-shrink-0">
+                          <Lock className="w-4 h-4" />
+                        </div>
+                        <div className="flex-1 text-xs">
+                          <p className="font-bold text-white">
+                            Plan {lockedFreqClicked === 'quarterly' ? 'Trimestriel' : 'Annuel'} réservé 🔒
+                          </p>
+                          <p className="text-slate-450 text-slate-400 mt-1 leading-relaxed">
+                            Pour payer par échéances espacées (trimestrielles ou annuelles), vous devez certifier vos revenus en soumettant un justificatif de solvabilité.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-end gap-2 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setLockedFreqClicked(null)}
+                          className="px-3 py-1.5 rounded-xl text-slate-400 hover:text-white font-semibold cursor-pointer"
+                        >
+                          Fermer
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLockedFreqClicked(null);
+                            if (onOpenIncomeProof) onOpenIncomeProof();
+                          }}
+                          className="bg-blue-600 hover:bg-blue-500 text-white font-bold py-1.5 px-3 rounded-xl flex items-center gap-1 cursor-pointer"
+                        >
+                          <Camera className="w-3.5 h-3.5" />
+                          Certifier mes revenus
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
 
               {/* DIASPORA TOGGLE */}
